@@ -426,3 +426,4 @@ FodyWeavers.xsd
 #*.lscache
 
 inputs
+src/day_2025*
