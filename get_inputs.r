@@ -56,3 +56,25 @@ if (res$status_code == 200) {
 } else {
   message("Failed to get input. Status code: ", res$status_code)
 }
+
+# if an input is successfully read, create a skeleton R script for the day
+if (res$status_code == 200) {
+  script_path <- paste0("src/", "day_", year, "_", day, ".R")
+  if (!file.exists(script_path)) {
+    dir.create("src", showWarnings = FALSE)
+    file.create(script_path)
+    writeLines(c(
+      paste("# Advent of Code ", year, " - Day ", day),
+      "",
+      paste0("input <- readLines(\"inputs/", year, "-", month, "-", day, ".txt\")"),
+      "",
+      "# Part 1",
+      "",
+      "# Part 2",
+      ""
+    ), script_path)
+    message("Skeleton script created at ", script_path)
+  } else {
+    message("Skeleton script already exists at ", script_path)
+  }
+}
