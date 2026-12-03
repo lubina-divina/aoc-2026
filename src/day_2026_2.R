@@ -22,20 +22,21 @@ distance
 all_inputs <- c("rybryb", "vrvbvg", "groovyyoyo", "roygbvroygbvroygbv", input[1])
 
 for (cur_input in all_inputs) {
+  print(cur_input)
   input_list <- strsplit(cur_input, "")[[1]]
   cur <- "r"
   distance <- 0
 
   for (i in seq_along(input_list)) {
     cur_pos <- match(cur, waypoints)
-    for (j in 1:6) {
-      cur_index <- (cur_pos + j - 1) %% 6
+    for (dist in seq(6, 1, -1)) {
+      cur_index <- (cur_pos + dist) %% 6
       if (cur_index == 0) {
         cur_index <- 6
       }
       w <- waypoints[cur_index]
       if (w %in% input_list) {
-        distance <- distance + 7 - j
+        distance <- distance + dist
         first_occ <- match(w, input_list)
         input_list <- input_list[-first_occ]
         cur <- w
