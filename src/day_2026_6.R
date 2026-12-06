@@ -18,9 +18,9 @@ add_edges <- function(src, dest, edges) {
 for (inp in ex_input) {
   lr <- strsplit(inp, "-")[[1]]
   l <- lr[[1]]
-  conns <- strsplit(lr[[2]], ",")
+  conns <- strsplit(lr[[2]], ",")[[1]]
   connections <- add_edges(l, conns, connections)
-  for (cur_conn in conns[[1]]) {
+  for (cur_conn in conns) {
     connections <- add_edges(cur_conn, l, connections)
   }
 }
