@@ -54,52 +54,64 @@ known_points <- list(
   "2" = c(29, 59),
   "3" = c(56, 35)
 )
-max_known_point <- max(sapply(known_points, function(x) max(x)))
-min_known_point <- min(sapply(known_points, function(x) min(x)))
-grid <- matrix(
-  vector("list", square_length^2),
-  nrow = 3 * square_length + max_known_point,
-  ncol = 3 * square_length + max_known_point
-)
-# fill the grid starting with the three known points
-for (node in names(known_points)) {
-  pos <- known_points[[node]]
-  state <- c(node)
-  visited <- c()
-  cur_dist <- 0
-  # fill the grid with possible positions for each node
-  while (length(visited) < length(connections)) {
-    next_state <- c()
-    for (cur in state) {
-      visited <- c(visited, cur)
-      next_state <- c(next_state, connections[[cur]])
+
+node_names <- names(connections)
+
+bfs_distances <- function(start) {
+  distances <- setNames(rep(NA_integer_, length(node_names)), node_names)
+  distances[start] <- 0L
+  queue <- character(length(node_names))
+  queue[1] <- start
+  head <- 1L
+  tail <- 1L
+
+  while (head <= tail) {
+    current <- queue[head]
+    head <- head + 1L
+    unvisited <- connections[[current]][is.na(distances[connections[[current]]])]
+    if (length(unvisited) > 0) {
+      distances[unvisited] <- distances[current] + 1L
+      queue[seq.int(tail + 1L, tail + length(unvisited))] <- unvisited
+      tail <- tail + length(unvisited)
     }
-    # fill grid at pos +- cur_dist with state notes
-    for (i in (-cur_dist):cur_dist) {
-      for (j in (-cur_dist):cur_dist) {
-        if (abs(i) + abs(j) != cur_dist) {
-          next
-        }
-        i_pos <- pos[1] + i + square_length
-        j_pos <- pos[2] + j + square_length
-        if (is.null(grid[[i_pos, j_pos]])) {
-          grid[[i_pos, j_pos]] <- state
-        } else {
-          grid[[i_pos, j_pos]] <- intersect(grid[[i_pos, j_pos]], state)
-        }
-      }
-    }
-    state <- setdiff(next_state, visited)
-    cur_dist <- cur_dist + 1
+  }
+  distances
+}
+
+corner_distances <- setNames(lapply(corners, bfs_distances), corners)
+# get pairs of corners that are neighbours, not diagonally opposite
+corner_pairs <- list()
+for (pair in combn(corners, 2, simplify = FALSE)) {
+  if (corner_distances[[pair[1]]][pair[2]] == square_length - 1L) {
+    corner_pairs[[length(corner_pairs) + 1L]] <- pair
+    corner_pairs[[length(corner_pairs) + 1L]] <- rev(pair)
   }
 }
-print(grid)
-nrow(grid)
-ncol(grid)
-middle_coords <- which(grid == middle_point, arr.ind = TRUE)
 
-goal_node <- "2026"
-goal_coords <- which(grid == goal_node, arr.ind = TRUE)
-# To find actually goal coordinates need to subtract (middle_coords - square_length // 2) from goal_coords
-goal_coords <- goal_coords - (middle_coords - square_length %/% 2)
-goal_coords
+known_coordinates <- do.call(rbind, known_points)
+
+embeddings <- list()
+for (pair in corner_pairs) {
+  # assume first corner (pair index 1) is at (0,0) and second corner (pair index 2) is at (square_length - 1, 0)
+  from_first <- corner_distances[[pair[1]]]
+  from_second <- corner_distances[[pair[2]]]
+  # derive coordinates from distances to the two corners, point p (x,y)
+  # from_first = x + y
+  # from_second = (square_length - 1 - x) + y
+  # solve for x and y:
+  x <- (square_length - 1L + from_first - from_second) / 2
+  y <- (from_first + from_second - (square_length - 1L)) / 2
+
+  coordinates <- cbind(x = x, y = y)
+  translation <- known_coordinates["1", ] - coordinates["1", ]
+  coordinates <- sweep(coordinates, 2, translation, "+")
+  if (all(coordinates[rownames(known_coordinates), ] == known_coordinates)) {
+    embeddings[[length(embeddings) + 1L]] <- coordinates
+    break
+  }
+}
+
+coordinates <- embeddings[[1]]
+goal_position <- coordinates[goal_node, ]
+
+print(paste("Goal coordinates:", goal_position["x"], goal_position["y"]))
