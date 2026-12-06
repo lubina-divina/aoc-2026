@@ -96,11 +96,10 @@ for (node in names(known_points)) {
 print(grid)
 nrow(grid)
 ncol(grid)
-which(grid == middle_point, arr.ind = TRUE)
+middle_coords <- which(grid == middle_point, arr.ind = TRUE)
 
-# remove all columns and rows that are all NULL
-grid <- grid[apply(grid, 1, function(x) !all(sapply(x, is.null))), ]
-grid <- grid[, apply(grid, 2, function(x) !all(sapply(x, is.null)))]
-nrow(grid)
-ncol(grid)
-# print(grid)
+goal_node <- "2026"
+goal_coords <- which(grid == goal_node, arr.ind = TRUE)
+# To find actually goal coordinates need to subtract (middle_coords - square_length // 2) from goal_coords
+goal_coords <- goal_coords - (middle_coords - square_length %/% 2)
+goal_coords
