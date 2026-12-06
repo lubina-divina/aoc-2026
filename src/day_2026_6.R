@@ -55,7 +55,12 @@ known_points <- list(
   "3" = c(56, 35)
 )
 max_known_point <- max(sapply(known_points, function(x) max(x)))
-grid <- matrix(vector("list", square_length^2), nrow = square_length + max_known_point, ncol = square_length + max_known_point)
+min_known_point <- min(sapply(known_points, function(x) min(x)))
+grid <- matrix(
+  vector("list", square_length^2),
+  nrow = 3 * square_length + max_known_point,
+  ncol = 3 * square_length + max_known_point
+)
 # fill the grid starting with the three known points
 for (node in names(known_points)) {
   pos <- known_points[[node]]
@@ -74,13 +79,13 @@ for (node in names(known_points)) {
       for (j in (-cur_dist):cur_dist) {
         if (abs(i) + abs(j) != cur_dist) {
           next
-        } else if (0 > pos[1] + i || pos[1] + i > nrow(grid) || 0 > pos[2] + j || pos[2] + j > ncol(grid)) {
-          next
         }
-        if (is.null(grid[[pos[1] + i, pos[2] + j]])) {
-          grid[[pos[1] + i, pos[2] + j]] <- state
+        i_pos <- pos[1] + i + square_length
+        j_pos <- pos[2] + j + square_length
+        if (is.null(grid[[i_pos, j_pos]])) {
+          grid[[i_pos, j_pos]] <- state
         } else {
-          grid[[pos[1] + i, pos[2] + j]] <- intersect(grid[[pos[1] + i, pos[2] + j]], state)
+          grid[[i_pos, j_pos]] <- intersect(grid[[i_pos, j_pos]], state)
         }
       }
     }
@@ -88,7 +93,14 @@ for (node in names(known_points)) {
     cur_dist <- cur_dist + 1
   }
 }
+print(grid)
+nrow(grid)
+ncol(grid)
+which(grid == middle_point, arr.ind = TRUE)
+
 # remove all columns and rows that are all NULL
 grid <- grid[apply(grid, 1, function(x) !all(sapply(x, is.null))), ]
 grid <- grid[, apply(grid, 2, function(x) !all(sapply(x, is.null)))]
-print(grid)
+nrow(grid)
+ncol(grid)
+# print(grid)
