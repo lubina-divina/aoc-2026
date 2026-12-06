@@ -15,7 +15,7 @@ add_edges <- function(src, dest, edges) {
   edges
 }
 
-for (inp in ex_input) {
+for (inp in input) {
   lr <- strsplit(inp, "-")[[1]]
   l <- lr[[1]]
   conns <- strsplit(lr[[2]], ",")[[1]]
@@ -24,7 +24,28 @@ for (inp in ex_input) {
     connections <- add_edges(cur_conn, l, connections)
   }
 }
-connections
+# get square length
+square_length <- sqrt(length(connections))
+# find four corners (only ones with only 2 connections)
+corners <- names(connections)[sapply(connections, length) == 2]
+# flood fill from each corner until middle is reached to find the middle point
+middle <- c()
+for (corner in corners) {
+  visited <- c()
+  state <- c(corner)
+  for (i in 1:(square_length - 1)) {
+    next_state <- c()
+    for (cur in state) {
+      visited <- c(visited, cur)
+      next_state <- c(next_state, connections[[cur]])
+    }
+    state <- setdiff(next_state, visited)
+  }
+  middle <- c(middle, state)
+}
+# find the most frequent middle point
+middle_point <- names(sort(table(middle), decreasing = TRUE))[1]
+middle_point
 
 # Part 2
 
