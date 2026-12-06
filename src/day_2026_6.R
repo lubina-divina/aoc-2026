@@ -51,7 +51,7 @@ middle_point
 # calculate the distance from each known node to node 2026
 distances <- c()
 goal_node <- "2026"
-dist_nodes <- c("1", "2", "3")
+dist_nodes <- c("1", "2", "3", middle_point)
 
 calc_distance <- function(start, goal, connections) {
   # use connections for distance exploration
@@ -79,9 +79,10 @@ calc_distance <- function(start, goal, connections) {
 }
 
 for (i in dist_nodes) {
-  distances <- c(distances, calc_distance(i, goal_node, connections))
+  cur_dist <- calc_distance(i, goal_node, connections)
+  print(paste("Distance from node", i, "to goal node:", cur_dist))
+  distances <- c(distances, cur_dist)
 }
-distances
 pos_node_1 <- c(47, 30)
 pos_node_2 <- c(29, 59)
 pos_node_3 <- c(56, 35)
@@ -109,6 +110,10 @@ middle_candidates <- middle_candidates[
 if (nrow(middle_candidates) == 0) {
   stop("No middle-point coordinates match the known Manhattan distances")
 }
+print(paste("Middle point candidates:", nrow(middle_candidates)))
+for (corner in corners) {
+  print(paste("Distance from corner", corner, "to middle point:", calc_distance(corner, middle_point, connections)))
+}
 
 center_index <- floor(square_length / 2)
 offsets <- unique(data.frame(
@@ -132,7 +137,11 @@ for (i in seq_len(nrow(offsets))) {
 goal_positions <- unique(goal_positions)
 if (nrow(goal_positions) == 0) {
   stop("No goal coordinates match the known Manhattan distances")
+} else if (nrow(goal_positions) == 1) {
+  stop(paste("Found goal coordinates at:", goal_positions$x[1], goal_positions$y[1]))
 }
+dist_middle_to_goal <- calc_distance(middle_point, goal_node, connections)
 for (i in seq_len(nrow(goal_positions))) {
+  
   print(paste("Goal node position is:", goal_positions$x[i], goal_positions$y[i]))
 }
