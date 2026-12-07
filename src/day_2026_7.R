@@ -141,7 +141,70 @@ while (length(cur_input) > 0) {
       cur_input <- add_between_equivalences(cur_input)
       next
     } else {
-      stop("No more known values to process, but goal not found.")
+      print("No further progress can be made. Attempting to solve the linear system.")
+      equations <- list()
+      vars <- character()
+
+      for (row in input) {
+        if (grepl(" is at ", row, fixed = TRUE)) {
+          parts <- strsplit(row, " is at ", fixed = TRUE)[[1]]
+          vars <- c(vars, parts[1])
+          equations[[length(equations) + 1]] <- list(
+            type = "at",
+            a = parts[1],
+            value = as.integer(strsplit(parts[2], ",", fixed = TRUE)[[1]])
+          )
+        } else if (grepl(" from ", row, fixed = TRUE)) {
+          parts <- strsplit(row, " is ", fixed = TRUE)[[1]]
+          relation <- strsplit(parts[2], " from ", fixed = TRUE)[[1]]
+          vars <- c(vars, parts[1], relation[2])
+          equations[[length(equations) + 1]] <- list(
+            type = "from",
+            a = parts[1],
+            b = relation[2],
+            value = as.integer(strsplit(relation[1], ",", fixed = TRUE)[[1]])
+          )
+        } else {
+          parts <- strsplit(row, " is between ", fixed = TRUE)[[1]]
+          endpoints <- strsplit(parts[2], " and ", fixed = TRUE)[[1]]
+          vars <- c(vars, parts[1], endpoints)
+          equations[[length(equations) + 1]] <- list(
+            type = "between",
+            a = parts[1],
+            b = endpoints[1],
+            c = endpoints[2]
+          )
+        }
+      }
+
+      vars <- unique(vars)
+      coefficients <- matrix(0, nrow = length(equations), ncol = length(vars),
+                             dimnames = list(NULL, vars))
+      coordinates <- matrix(0, nrow = length(equations), ncol = 2)
+
+      for (i in seq_along(equations)) {
+        equation <- equations[[i]]
+        if (equation$type == "at") {
+          coefficients[i, equation$a] <- 1
+          coordinates[i, ] <- equation$value
+        } else if (equation$type == "from") {
+          coefficients[i, equation$a] <- 1
+          coefficients[i, equation$b] <- -1
+          coordinates[i, ] <- equation$value
+        } else {
+          coefficients[i, equation$a] <- 2
+          coefficients[i, equation$b] <- -1
+          coefficients[i, equation$c] <- -1
+        }
+      }
+
+      solution <- qr.solve(coefficients, coordinates)
+      goal_row <- match(goal, vars)
+      if (is.na(goal_row)) {
+        stop("Goal not found in the linear system.")
+      }
+      known_values[[goal]] <- as.integer(round(solution[goal_row, ]))
+      break
     }
   }
   cur_input <- cur_input[-remove_indices]
