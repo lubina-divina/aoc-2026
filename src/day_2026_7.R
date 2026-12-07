@@ -6,7 +6,7 @@ exinput <- readLines("inputs/7ex.txt")
 known_values <- list()
 cur_input <- as.list(input)
 found <- FALSE
-first_stop <- TRUE
+num_stop <- 1
 
 is_part2 <- TRUE
 if (is_part2) {
@@ -25,7 +25,7 @@ add_between_equivalences <- function(input) {
       var2_var3 <- strsplit(var1_rest[2], " and ")[[1]]
       var2 <- var2_var3[1]
       var3 <- var2_var3[2]
-      var1_var3 <- paste(var1, var3, sep = "-")
+      var1_var3 <- paste(sort(c(var1, var3)), collapse = "-")
       if (var1_var3 %in% names(equi_vars)) {
         for (var2_equiv in equi_vars[[var1_var3]]) {
           new_input <- c(new_input, paste(var2, " is +0,-0 from ", var2_equiv, sep = ""))
@@ -34,7 +34,7 @@ add_between_equivalences <- function(input) {
       } else {
         equi_vars[[var1_var3]] <- c(var2)
       }
-      var1_var2 <- paste(var1, var2, sep = "-")
+      var1_var2 <- paste(sort(c(var1, var2)), collapse = "-")
       if (var1_var2 %in% names(equi_vars)) {
         for (var3_equiv in equi_vars[[var1_var2]]) {
           new_input <- c(new_input, paste(var3, " is +0,-0 from ", var3_equiv, sep = ""))
@@ -43,7 +43,7 @@ add_between_equivalences <- function(input) {
       } else {
         equi_vars[[var1_var2]] <- c(var3)
       }
-      var2_var3 <- paste(var2, var3, sep = "-")
+      var2_var3 <- paste(sort(c(var2, var3)), collapse = "-")
       if (var2_var3 %in% names(equi_vars)) {
         for (var1_equiv in equi_vars[[var2_var3]]) {
           new_input <- c(new_input, paste(var1, " is +0,-0 from ", var1_equiv, sep = ""))
@@ -51,6 +51,68 @@ add_between_equivalences <- function(input) {
         equi_vars[[var2_var3]] <- c(equi_vars[[var2_var3]], var1)
       } else {
         equi_vars[[var2_var3]] <- c(var1)
+      }
+    }
+  }
+  return(c(input, new_input))
+}
+
+add_between_and_from_new_from <- function(input) {
+  # a between relationship can be expressed as 2A - B - C = 0
+  # If A - B = k, then C - A = k.
+  # If B - C = l, then A - B = -l/2 and A - C = l/2.
+  new_input <- c()
+  betweens <- list()
+  froms <- list()
+  for (i in input) {
+    if (grepl(" is between ", i)) {
+      var1_rest <- strsplit(i, " is between ")[[1]]
+      var1 <- var1_rest[1]
+      var2_var3 <- strsplit(var1_rest[2], " and ")[[1]]
+      var2 <- var2_var3[1]
+      var3 <- var2_var3[2]
+      if (var1 %in% names(betweens)) {
+        betweens[[var1]] <- c(betweens[[var1]], list(c(var2, var3)))
+      } else {
+        betweens[[var1]] <- list(c(var2, var3))
+      }
+    } else if (grepl(" from ", i)) {
+      var1_rest <- strsplit(i, " is ")[[1]]
+      var1 <- var1_rest[1]
+      oper_var2 <- strsplit(var1_rest[2], " from ")[[1]]
+      oper <- strsplit(oper_var2[1], ",")[[1]]
+      var2 <- oper_var2[2]
+      if (paste(var1, var2, sep = "-") %in% names(froms)) {
+        froms[[paste(var1, var2, sep = "-")]] <- c(froms[[paste(var1, var2, sep = "-")]], oper)
+      } else {
+        froms[[paste(var1, var2, sep = "-")]] <- list(oper)
+      }
+      if (paste(var2, var1, sep = "-") %in% names(froms)) {
+        froms[[paste(var2, var1, sep = "-")]] <- c(froms[[paste(var2, var1, sep = "-")]], -as.integer(oper))
+      } else {
+        froms[[paste(var2, var1, sep = "-")]] <- list(-as.integer(oper))
+      }
+    }
+  }
+  for (var1 in names(betweens)) {
+    for (pair in betweens[[var1]]) {
+      var2 <- pair[1]
+      var3 <- pair[2]
+      if (paste(var1, var2, sep = "-") %in% names(froms)) {
+        oper1 <- froms[[paste(var1, var2, sep = "-")]][[1]]
+        new_input <- c(new_input, paste(var3, "is", paste(oper1, collapse = ","), "from", var1))
+      }
+      if (paste(var1, var3, sep = "-") %in% names(froms)) {
+        oper2 <- froms[[paste(var1, var3, sep = "-")]][[1]]
+        new_input <- c(new_input, paste(var2, "is", paste(oper2, collapse = ","), "from", var1))
+      }
+      if (paste(var2, var3, sep = "-") %in% names(froms)) {
+        oper3 <- as.numeric(froms[[paste(var2, var3, sep = "-")]][[1]])
+        new_input <- c(
+          new_input,
+          paste(var1, "is", paste(-oper3 / 2, collapse = ","), "from", var2),
+          paste(var1, "is", paste(oper3 / 2, collapse = ","), "from", var3)
+        )
       }
     }
   }
@@ -79,7 +141,7 @@ while (length(cur_input) > 0) {
       var2 <- oper_var2[2]
       if (var2 %in% names(known_values)) {
         old_loc <- known_values[[var2]]
-        new_loc <- old_loc + as.integer(oper)
+        new_loc <- old_loc + as.numeric(oper)
         known_values[[var1]] <- new_loc
         remove_indices <- c(remove_indices, idx)
         if (var1 == goal) {
@@ -88,7 +150,7 @@ while (length(cur_input) > 0) {
         }
       } else if (var1 %in% names(known_values)) {
         new_loc <- known_values[[var1]]
-        old_loc <- new_loc - as.integer(oper)
+        old_loc <- new_loc - as.numeric(oper)
         known_values[[var2]] <- old_loc
         remove_indices <- c(remove_indices, idx)
         if (var2 == goal) {
@@ -136,9 +198,13 @@ while (length(cur_input) > 0) {
     break
   }
   if (is.null(remove_indices) || length(remove_indices) == 0) {
-    if (first_stop) {
-      first_stop <- FALSE
+    if (num_stop == 1) {
+      num_stop <- num_stop + 1
       cur_input <- add_between_equivalences(cur_input)
+      next
+    } else if (num_stop == 2) {
+      num_stop <- num_stop + 1
+      cur_input <- add_between_and_from_new_from(cur_input)
       next
     } else {
       print("No further progress can be made. Attempting to solve the linear system.")
