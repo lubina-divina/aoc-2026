@@ -7,7 +7,7 @@ known_values <- list()
 cur_input <- as.list(input)
 found <- FALSE
 
-is_part2 <- FALSE # TRUE
+is_part2 <- TRUE
 if (is_part2) {
   goal <- "X"
 } else {
@@ -65,6 +65,24 @@ while (length(cur_input) > 0) {
         known_values[[var1]] <- (loc2 + loc3) / 2
         remove_indices <- c(remove_indices, idx)
         if (var1 == goal) {
+          found <- TRUE
+          break
+        }
+      } else if (var1 %in% names(known_values) && var3 %in% names(known_values)) {
+        loc1 <- known_values[[var1]]
+        loc3 <- known_values[[var3]]
+        known_values[[var2]] <- 2 * loc1 - loc3
+        remove_indices <- c(remove_indices, idx)
+        if (var2 == goal) {
+          found <- TRUE
+          break
+        }
+      } else if (var1 %in% names(known_values) && var2 %in% names(known_values)) {
+        loc1 <- known_values[[var1]]
+        loc2 <- known_values[[var2]]
+        known_values[[var3]] <- 2 * loc1 - loc2
+        remove_indices <- c(remove_indices, idx)
+        if (var3 == goal) {
           found <- TRUE
           break
         }
