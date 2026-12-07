@@ -6,12 +6,55 @@ exinput <- readLines("inputs/7ex.txt")
 known_values <- list()
 cur_input <- as.list(input)
 found <- FALSE
+first_stop <- TRUE
 
 is_part2 <- TRUE
 if (is_part2) {
   goal <- "X"
 } else {
   goal <- "SHOVEL"
+}
+
+add_between_equivalences <- function(input) {
+  new_input <- c()
+  equi_vars <- list()
+  for (i in input) {
+    if (grepl(" is between ", i)) {
+      var1_rest <- strsplit(i, " is between ")[[1]]
+      var1 <- var1_rest[1]
+      var2_var3 <- strsplit(var1_rest[2], " and ")[[1]]
+      var2 <- var2_var3[1]
+      var3 <- var2_var3[2]
+      var1_var3 <- paste(var1, var3, sep = "-")
+      if (var1_var3 %in% names(equi_vars)) {
+        for (var2_equiv in equi_vars[[var1_var3]]) {
+          new_input <- c(new_input, paste(var2, " is +0,-0 from ", var2_equiv, sep = ""))
+        }
+        equi_vars[[var1_var3]] <- c(equi_vars[[var1_var3]], var2)
+      } else {
+        equi_vars[[var1_var3]] <- c(var2)
+      }
+      var1_var2 <- paste(var1, var2, sep = "-")
+      if (var1_var2 %in% names(equi_vars)) {
+        for (var3_equiv in equi_vars[[var1_var2]]) {
+          new_input <- c(new_input, paste(var3, " is +0,-0 from ", var3_equiv, sep = ""))
+        }
+        equi_vars[[var1_var2]] <- c(equi_vars[[var1_var2]], var3)
+      } else {
+        equi_vars[[var1_var2]] <- c(var3)
+      }
+      var2_var3 <- paste(var2, var3, sep = "-")
+      if (var2_var3 %in% names(equi_vars)) {
+        for (var1_equiv in equi_vars[[var2_var3]]) {
+          new_input <- c(new_input, paste(var1, " is +0,-0 from ", var1_equiv, sep = ""))
+        }
+        equi_vars[[var2_var3]] <- c(equi_vars[[var2_var3]], var1)
+      } else {
+        equi_vars[[var2_var3]] <- c(var1)
+      }
+    }
+  }
+  return(c(input, new_input))
 }
 
 while (length(cur_input) > 0) {
@@ -91,6 +134,15 @@ while (length(cur_input) > 0) {
   }
   if (found) {
     break
+  }
+  if (is.null(remove_indices) || length(remove_indices) == 0) {
+    if (first_stop) {
+      first_stop <- FALSE
+      cur_input <- add_between_equivalences(cur_input)
+      next
+    } else {
+      stop("No more known values to process, but goal not found.")
+    }
   }
   cur_input <- cur_input[-remove_indices]
 }
