@@ -1,8 +1,8 @@
 # Advent of Code  2026  - Day  9
 
-# input <- readLines("inputs/2026-12-9.txt")
+input <- readLines("inputs/2026-12-9.txt")
 # input <- readLines("inputs/9ex2.txt")
-input <- readLines("inputs/9ex.txt")
+# input <- readLines("inputs/9ex.txt")
 
 # Part 1
 microseconds <- 0
@@ -166,7 +166,7 @@ fill_circuit <- function(t, ro, co, circs, cur_num, grid, is_start) {
     } else if (next_t != "#") {
       circs[[ro - 1, co]] <- cur_num
       next_start <- next_t %in% c("|", "7")
-      fill_circuit(next_t, ro - 1, co, circs, cur_num, grid, next_start)
+      circs <- fill_circuit(next_t, ro - 1, co, circs, cur_num, grid, next_start)
     }
   } else if ((t %in% c("-", "7") && is_start) || (t == "J" && !is_start)) {
     if (co == 1) {
@@ -219,7 +219,7 @@ for (r in 1:nrows) {
     }
   }
 }
-print(circuits)
+max_circuits <- circuit_num
 
 get_neighbours <- function(shape, r, c) {
   if (shape == "|") {
@@ -240,7 +240,6 @@ get_neighbours <- function(shape, r, c) {
 }
 
 while (any(grepl(".", input, fixed = TRUE))) {
-  cat(input, sep = "\n")
   for (r in 1:nrows) {
     for (c in 1:ncols) {
       tile <- substr(input[r], c, c)
@@ -272,6 +271,14 @@ while (any(grepl(".", input, fixed = TRUE))) {
         n2 <- neighbours[[2]]
         if (is.na(cur_circuit)) {
           cur_circuit <- circuits[n1[1], n1[2]]
+          if (is.na(cur_circuit)) {
+            cur_circuit <- circuits[n2[1], n2[2]]
+          }
+          if (is.na(cur_circuit)) {
+            cur_circuit <- max_circuits + 1
+            max_circuits <- cur_circuit
+            circuit_num <- circuit_num + 1
+          }
           circuits[r, c] <- cur_circuit
         }
         if (is.na(circuits[n1[1], n1[2]])) {
