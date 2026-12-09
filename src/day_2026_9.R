@@ -27,6 +27,20 @@ get_shape_time <- function(cur_char) {
   }
 }
 
+possible_shapes <- matrix(vector("list", nrows * ncols), nrow = nrows, ncol = ncols)
+for (r in 1:nrows) {
+  for (c in 1:ncols) {
+    tile <- substr(input[r], c, c)
+    possible_shapes[[r, c]] <- if (tile == ".") {
+      strsplit("|-F7LJ", "")[[1]]
+    } else if (tile == "#") {
+      character()
+    } else {
+      tile
+    }
+  }
+}
+
 # time_input <- readLines("inputs/9timeex.txt")
 for (r in 1:nrows) {
   for (c in 1:ncols) {
@@ -45,15 +59,16 @@ while (TRUE) {
       if (tile != ".") {
         next
       }
-      possibilities <- as.list(strsplit("|-F7LJ", "")[[1]])
+      old_possibilities <- possible_shapes[[r, c]]
+      possibilities <- old_possibilities
       if (r == 1) {
-        possibilities <- possibilities[-c(1, 5, 6)]
+        possibilities <- possibilities[possibilities %in% c("-", "F", "7")]
       } else {
         tile_above <- substr(input[r - 1], c, c)
-        if (tile_above %in% c("#", "-", "L", "J")) { # can not go up
-          possibilities <- possibilities[-c(1, 5, 6)]
-        } else if (tile_above %in% c("|", "F", "7")) { # must go up
-          possibilities <- possibilities[-c(2, 3, 4)]
+        if (tile_above %in% c("#", "-", "L", "J")) {  # can not go up
+          possibilities <- possibilities[possibilities %in% c("-", "F", "7")]
+        } else if (tile_above %in% c("|", "F", "7")) {  # must go up
+          possibilities <- possibilities[possibilities %in% c("|", "L", "J")]
         }
       }
       if (r == nrows) {
@@ -86,15 +101,17 @@ while (TRUE) {
           possibilities <- possibilities[possibilities %in% c("-", "L", "F")]
         }
       }
+      if (!identical(possibilities, old_possibilities)) {
+        possible_shapes[[r, c]] <- possibilities
+        changed <- TRUE
+      }
       if (length(possibilities) == 1) {
         substr(input[r], c, c) <- possibilities[[1]]
         position_factor <- 1 + (r - 1) + (c - 1) * 1000
         shape_time <- get_shape_time(possibilities[[1]])
         microseconds <- microseconds + shape_time * position_factor
-        changed <- TRUE
       } else if (length(possibilities) == 0) {
         substr(input[r], c, c) <- "#"
-        changed <- TRUE
       }
     }
   }
