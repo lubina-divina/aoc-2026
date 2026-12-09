@@ -1,7 +1,7 @@
 # Advent of Code  2026  - Day  9
 
-input <- readLines("inputs/2026-12-9.txt")
-# input <- readLines("inputs/9ex2.txt")
+# input <- readLines("inputs/2026-12-9.txt")
+input <- readLines("inputs/9ex2.txt")
 # input <- readLines("inputs/9ex.txt")
 
 # Part 1
@@ -41,7 +41,7 @@ for (r in 1:nrows) {
   }
 }
 
-# time_input <- readLines("inputs/9timeex.txt")
+# get microseconds of already placed tiles
 for (r in 1:nrows) {
   for (c in 1:ncols) {
     tile <- substr(input[r], c, c)
@@ -151,4 +151,136 @@ while (TRUE) {
 microseconds
 
 # Part 2
+fill_circuit <- function(t, ro, co, circs, cur_num, grid, is_start) {
+  if (t %in% c("|", "L", "J") && is_start) {
+    if (ro == 1) {
+      circs
+    }
+    next_t <- substr(grid[ro - 1], co, co)
+    if (next_t == ".") {
+      circs[[ro - 1, co]] <- cur_num
+    } else if (next_t != "#") {
+      circs[[ro - 1, co]] <- cur_num
+      next_start <- next_t %in% c("|", "7")
+      fill_circuit(next_t, ro - 1, co, circs, cur_num, grid, next_start)
+    }
+  } else if ((t %in% c("-", "7") && is_start) || (t == "J" && !is_start)) {
+    if (co == 1) {
+      circs
+    }
+    next_t <- substr(grid[ro], co - 1, co - 1)
+    if (next_t == ".") {
+      circs[[ro, co - 1]] <- cur_num
+    } else if (next_t != "#") {
+      circs[[ro, co - 1]] <- cur_num
+      circs <- fill_circuit(next_t, ro, co - 1, circs, cur_num, grid, TRUE)
+    }
+  } else if ((t %in% c("|", "7") && !is_start) || (t == "F" && is_start)) {
+    if (ro == nrows) {
+      circs
+    }
+    next_t <- substr(grid[ro + 1], co, co)
+    if (next_t == ".") {
+      circs[[ro + 1, co]] <- cur_num
+    } else if (next_t != "#") {
+      circs[[ro + 1, co]] <- cur_num
+      circs <- fill_circuit(next_t, ro + 1, co, circs, cur_num, grid, FALSE)
+    }
+  } else if (t %in% c("-", "F", "L") && !is_start) {
+    if (co == ncols) {
+      circs
+    }
+    next_t <- substr(grid[ro], co + 1, co + 1)
+    if (next_t == ".") {
+      circs[[ro, co + 1]] <- cur_num
+    } else if (next_t != "#") {
+      circs[[ro, co + 1]] <- cur_num
+      next_start <- next_t == "J"
+      circs <- fill_circuit(next_t, ro, co + 1, circs, cur_num, grid, next_start)
+    }
+  }
+  circs
+}
+# figure out currently connected parts
+circuits <- matrix(NA, nrow = nrows, ncol = ncols)
+circuit_num <- 1
+for (r in 1:nrows) {
+  for (c in 1:ncols) {
+    tile <- substr(input[r], c, c)
+    if (tile != "." && tile != "#" && is.na(circuits[[r, c]])) {
+      circuits[[r, c]] <- circuit_num
+      circuits <- fill_circuit(tile, r, c, circuits, circuit_num, input, TRUE)
+      circuits <- fill_circuit(tile, r, c, circuits, circuit_num, input, FALSE)
+      circuit_num <- circuit_num + 1
+    }
+  }
+}
+print(circuits)
 
+get_neighbours <- function(shape, r, c) {
+  if (shape == "|") {
+    list(c(r - 1, c), c(r + 1, c))
+  } else if (shape == "-") {
+    list(c(r, c - 1), c(r, c + 1))
+  } else if (shape == "F") {
+    list(c(r + 1, c), c(r, c + 1))
+  } else if (shape == "7") {
+    list(c(r, c - 1), c(r + 1, c))
+  } else if (shape == "L") {
+    list(c(r - 1, c), c(r, c + 1))
+  } else if (shape == "J") {
+    list(c(r - 1, c), c(r, c - 1))
+  } else {
+    stop("Unknown pipe shape: ", shape, ". Can not get neighbours.")
+  }
+}
+
+while (any(grepl(".", input))) {
+  for (r in 1:nrows) {
+    for (c in 1:ncols) {
+      tile <- substr(input[r], c, c)
+      if (tile != ".") {
+        next
+      }
+      old_possibilities <- possible_shapes[[r, c]]
+      possibilities <- old_possibilities
+      cur_circuit <- circuits[[r, c]]
+      if (circuit_num > 0) {
+        # only keep shapes that do not create a closed connection to the same circuit
+        possibilities <- possibilities[vapply(
+          possibilities, function(shape) {
+            neighbours <- get_neighbours(shape, r, c)
+            n1 <- neighbours[[1]]
+            n2 <- neighbours[[2]]
+            circuits[n1[1], n1[2]] != circuits[n2[1], n2[2]]
+          }, logical(1)
+        )]
+      }
+      if (!identical(possibilities, old_possibilities)) {
+        possible_shapes[[r, c]] <- possibilities
+      }
+      if (length(possibilities) == 1) {
+        substr(input[r], c, c) <- possibilities[[1]]
+        neighbours <- get_neighbours(possibilities[[1]], r, c)
+        n1 <- neighbours[[1]]
+        n2 <- neighbours[[2]]
+        if (circuits[n1[1], n1[2]] != cur_circuit) {
+          circuit_num <- circuit_num - 1
+          other_circuit <- circuits[n1[1], n1[2]]
+          circuits[circuits == other_circuit] <- cur_circuit
+        }
+        if (circuits[n2[1], n2[2]] != cur_circuit) {
+          circuit_num <- circuit_num - 1
+          other_circuit <- circuits[n2[1], n2[2]]
+          circuits[circuits == other_circuit] <- cur_circuit
+        }
+        position_factor <- 1 + (r - 1) + (c - 1) * 1000
+        shape_time <- get_shape_time(possibilities[[1]])
+        microseconds <- microseconds + shape_time * position_factor
+      } else if (length(possibilities) == 0) {
+        substr(input[r], c, c) <- "#"
+      }
+    }
+  }
+}
+microseconds
