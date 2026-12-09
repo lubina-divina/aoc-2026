@@ -1,0 +1,109 @@
+# Advent of Code  2026  - Day  9
+
+input <- readLines("inputs/2026-12-9.txt")
+# input <- readLines("inputs/9ex2.txt")
+# input <- readLines("inputs/9ex.txt")
+
+# Part 1
+microseconds <- 0
+nrows <- length(input)
+ncols <- nchar(input[1])
+
+get_shape_time <- function(cur_char) {
+  if (cur_char == "|") {
+    2
+  } else if (cur_char == "-") {
+    3
+  } else if (cur_char == "F") {
+    5
+  } else if (cur_char == "7") {
+    7
+  } else if (cur_char == "L") {
+    11
+  } else if (cur_char == "J") {
+    13
+  } else {
+    0
+  }
+}
+
+# time_input <- readLines("inputs/9timeex.txt")
+for (r in 1:nrows) {
+  for (c in 1:ncols) {
+    tile <- substr(input[r], c, c)
+    position_factor <- 1 + (r - 1) + (c - 1) * 1000
+    shape_time <- get_shape_time(tile)
+    microseconds <- microseconds + shape_time * position_factor
+  }
+}
+
+while (TRUE) {
+  changed <- FALSE
+  for (r in 1:nrows) {
+    for (c in 1:ncols) {
+      tile <- substr(input[r], c, c)
+      if (tile != ".") {
+        next
+      }
+      possibilities <- as.list(strsplit("|-F7LJ", "")[[1]])
+      if (r == 1) {
+        possibilities <- possibilities[-c(1, 5, 6)]
+      } else {
+        tile_above <- substr(input[r - 1], c, c)
+        if (tile_above %in% c("#", "-", "L", "J")) { # can not go up
+          possibilities <- possibilities[-c(1, 5, 6)]
+        } else if (tile_above %in% c("|", "F", "7")) { # must go up
+          possibilities <- possibilities[-c(2, 3, 4)]
+        }
+      }
+      if (r == nrows) {
+        possibilities <- possibilities[possibilities %in% c("-", "L", "J")]
+      } else {
+        tile_below <- substr(input[r + 1], c, c)
+        if (tile_below %in% c("#", "-", "F", "7")) { # can not go down
+          possibilities <- possibilities[possibilities %in% c("-", "L", "J")]
+        } else if (tile_below %in% c("|", "L", "J")) { # must go down
+          possibilities <- possibilities[possibilities %in% c("|", "F", "7")]
+        }
+      }
+      if (c == 1) {
+        possibilities <- possibilities[possibilities %in% c("|", "L", "F")]
+      } else {
+        tile_left <- substr(input[r], c - 1, c - 1)
+        if (tile_left %in% c("#", "|", "J", "7")) { # can not go left
+          possibilities <- possibilities[possibilities %in% c("|", "L", "F")]
+        } else if (tile_left %in% c("-", "L", "F")) { # must go left
+          possibilities <- possibilities[possibilities %in% c("-", "7", "J")]
+        }
+      }
+      if (c == ncols) {
+        possibilities <- possibilities[possibilities %in% c("|", "J", "7")]
+      } else {
+        tile_right <- substr(input[r], c + 1, c + 1)
+        if (tile_right %in% c("#", "|", "L", "F")) { # can not go right
+          possibilities <- possibilities[possibilities %in% c("|", "7", "J")]
+        } else if (tile_right %in% c("-", "7", "J")) { # must go right
+          possibilities <- possibilities[possibilities %in% c("-", "L", "F")]
+        }
+      }
+      if (length(possibilities) == 1) {
+        substr(input[r], c, c) <- possibilities[[1]]
+        position_factor <- 1 + (r - 1) + (c - 1) * 1000
+        shape_time <- get_shape_time(possibilities[[1]])
+        microseconds <- microseconds + shape_time * position_factor
+        changed <- TRUE
+      } else if (length(possibilities) == 0) {
+        substr(input[r], c, c) <- "#"
+        changed <- TRUE
+      }
+    }
+  }
+  if (!changed) {
+    break
+  }
+}
+# cat(input, sep = "\n")
+microseconds
+
+# Part 2
+
