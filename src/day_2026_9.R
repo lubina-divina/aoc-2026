@@ -250,7 +250,7 @@ while (any(grepl(".", input, fixed = TRUE))) {
       possibilities <- old_possibilities
       possibilities <- update_possibilities(possibilities, r, c, tile)
       cur_circuit <- circuits[[r, c]]
-      if (circuit_num > 0 && length(possibilities) > 1) {
+      if (circuit_num > 1 && length(possibilities) > 1) {
         # only keep shapes that do not create a closed connection to the same circuit
         possibilities <- possibilities[vapply(
           possibilities, function(shape) {
