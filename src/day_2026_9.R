@@ -69,6 +69,13 @@ while (TRUE) {
           possibilities <- possibilities[possibilities %in% c("-", "F", "7")]
         } else if (tile_above %in% c("|", "F", "7")) {  # must go up
           possibilities <- possibilities[possibilities %in% c("|", "L", "J")]
+        } else {  # tile is . and check possibilities to further narrow down
+          above_possible_shapes <- possible_shapes[[r - 1, c]]
+          if (all(above_possible_shapes %in% c("#", "-", "L", "J"))) {
+            possibilities <- possibilities[possibilities %in% c("-", "F", "7")]
+          } else if (all(above_possible_shapes %in% c("|", "F", "7"))) {
+            possibilities <- possibilities[possibilities %in% c("|", "L", "J")]
+          }
         }
       }
       if (r == nrows) {
@@ -79,6 +86,13 @@ while (TRUE) {
           possibilities <- possibilities[possibilities %in% c("-", "L", "J")]
         } else if (tile_below %in% c("|", "L", "J")) { # must go down
           possibilities <- possibilities[possibilities %in% c("|", "F", "7")]
+        } else {
+          below_possible_shapes <- possible_shapes[[r + 1, c]]
+          if (all(below_possible_shapes %in% c("#", "-", "F", "7"))) {
+            possibilities <- possibilities[possibilities %in% c("-", "L", "J")]
+          } else if (all(below_possible_shapes %in% c("|", "L", "J"))) {
+            possibilities <- possibilities[possibilities %in% c("|", "F", "7")]
+          }
         }
       }
       if (c == 1) {
@@ -89,6 +103,13 @@ while (TRUE) {
           possibilities <- possibilities[possibilities %in% c("|", "L", "F")]
         } else if (tile_left %in% c("-", "L", "F")) { # must go left
           possibilities <- possibilities[possibilities %in% c("-", "7", "J")]
+        } else {
+          left_possible_shapes <- possible_shapes[[r, c - 1]]
+          if (all(left_possible_shapes %in% c("#", "|", "J", "7"))) {
+            possibilities <- possibilities[possibilities %in% c("|", "L", "F")]
+          } else if (all(left_possible_shapes %in% c("-", "L", "F"))) {
+            possibilities <- possibilities[possibilities %in% c("-", "7", "J")]
+          }
         }
       }
       if (c == ncols) {
@@ -99,6 +120,13 @@ while (TRUE) {
           possibilities <- possibilities[possibilities %in% c("|", "7", "J")]
         } else if (tile_right %in% c("-", "7", "J")) { # must go right
           possibilities <- possibilities[possibilities %in% c("-", "L", "F")]
+        } else {
+          right_possible_shapes <- possible_shapes[[r, c + 1]]
+          if (all(right_possible_shapes %in% c("#", "|", "L", "F"))) {
+            possibilities <- possibilities[possibilities %in% c("|", "7", "J")]
+          } else if (all(right_possible_shapes %in% c("-", "7", "J"))) {
+            possibilities <- possibilities[possibilities %in% c("-", "L", "F")]
+          }
         }
       }
       if (!identical(possibilities, old_possibilities)) {
