@@ -1,7 +1,7 @@
 # Advent of Code  2026  - Day  10
 
 input <- readLines("inputs/2026-12-10.txt")
-# input <- readLines("inputs/10ex.txt")
+input <- readLines("inputs/10ex.txt")
 
 # Part 1
 instructions <- 1
@@ -72,4 +72,105 @@ for (region in regions) {
 instructions
 
 # Part 2
+instructions <- 1
 
+PriorityQueue <- function() {
+  keys <<- values <<- NULL
+  insert <- function(key, value) {
+    temp <- c(keys, key)
+    ord <- order(temp)
+    keys <<- temp[ord]
+    values <<- c(values, list(value))[ord]
+  }
+  pop <- function() {
+    head <- values[[1]]
+    values <<- values[-1]
+    keys <<- keys[-1]
+    return(head)
+  }
+  empty <- function() length(keys) == 0
+  list(insert = insert, pop = pop, empty = empty)
+}
+
+for (region in regions) {
+  region_instructions <- 0
+  region_map <- do.call(rbind, strsplit(region, ""))
+  num_rows <- nrow(region_map)
+  num_cols <- ncol(region_map)
+  robot_indices <- which(region_map == "@", arr.ind = TRUE)
+  shelter_indices <- which(region_map == "S", arr.ind = TRUE)
+  for (s in seq_len(nrow(shelter_indices))) {
+    shelter_index <- shelter_indices[s, ]
+    start_key <- paste(shelter_index[1], shelter_index[2], sep = ",")
+    state <- list(list(position = shelter_index, distance = 0))
+    distances <- list()
+    distances[[start_key]] <- 0
+    while (length(state) > 0) {
+      cur_pos <- state[[1]]$position
+      dist <- state[[1]]$distance
+      state <- state[-1]
+      for (step in steps) {
+        next_pos <- cur_pos + step
+        nr <- next_pos[1]
+        nc <- next_pos[2]
+        if (nr < 1 || nc < 1 || nr > num_rows || nc > num_cols) {
+          next
+        }
+        if (region_map[nr, nc] == "#") {
+          next
+        }
+        next_key <- paste(nr, nc, sep = ",")
+        next_distance <- dist + 1
+        if (!is.null(distances[[next_key]]) &&
+              distances[[next_key]] <= next_distance) {
+          next
+        }
+        distances[[next_key]] <- next_distance
+        state[[length(state) + 1]] <- list(
+          position = next_pos,
+          distance = next_distance
+        )
+        region_map[nr, nc] <- next_distance
+      }
+    }
+  }
+  start_heuristic <- sum(as.integer(region_map[robot_indices]))
+  q <- PriorityQueue()
+  q$insert(start_heuristic, list(
+    robot_pos <- robot_indices,
+    traveled <- 0
+  ))
+  while (!q$empty()) {
+    cur <- q$pop()
+    robot_pos <- cur[[1]]
+    traveled <- cur[[2]]
+    if (identical(robot_pos, shelter_indices)) {
+      region_instructions <- traveled
+      break
+    }
+    for (step in steps) {
+      next_pos <- t(apply(robot_pos, 1, function(r_pos) {
+        n_pos <- r_pos + step
+        if (region_map[n_pos[1], n_pos[2]] == "#") {
+          r_pos
+        } else {
+          n_pos
+        }
+      }))
+      if (identical(next_pos, robot_pos)) {
+        next
+      }
+      cur_heuristic <- sum(as.integer(region_map[next_pos]))
+      q$insert(
+        traveled + 1 + cur_heuristic,
+        list(
+          robot_pos <- next_pos,
+          traveled <- traveled + 1
+        )
+      )
+    }
+  }
+  paste("Region instructions are", region_instructions)
+  instructions <- instructions * region_instructions
+}
+instructions
