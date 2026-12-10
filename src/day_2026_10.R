@@ -1,7 +1,7 @@
 # Advent of Code  2026  - Day  10
 
 input <- readLines("inputs/2026-12-10.txt")
-input <- readLines("inputs/10ex.txt")
+# input <- readLines("inputs/10ex.txt")
 
 # Part 1
 instructions <- 1
@@ -17,25 +17,53 @@ for (region in regions) {
   num_cols <- ncol(region_map)
   robot_indices <- which(region_map == "@", arr.ind = TRUE)
   shelter_distances <- list()
-  for (r in seq_len(row(robot_indices))) {
+  for (r in seq_len(nrow(robot_indices))) {
     robot_index <- robot_indices[r, ]
-    state <- list(list(robot_index, 0))
+    start_key <- paste(robot_index[1], robot_index[2], sep = ",")
+    state <- list(list(position = robot_index, distance = 0))
     distances <- list()
-    shelters <- list()
+    distances[[start_key]] <- 0
     while (length(state) > 0) {
-      cur_pos <- state[[1]][1][[1]]
-      dist <- state[[1]][2][[1]]
+      cur_pos <- state[[1]]$position
+      dist <- state[[1]]$distance
       state <- state[-1]
       for (step in steps) {
         next_pos <- cur_pos + step
         nr <- next_pos[1]
         nc <- next_pos[2]
-        if (0 > nr || 0 > nc || nr > num_rows || nc > num_cols) {
-          next
-        } else if (region_map[[nr, nc]] == "#") {
+        if (nr < 1 || nc < 1 || nr > num_rows || nc > num_cols) {
           next
         }
+        if (region_map[nr, nc] == "#") {
+          next
+        }
+        next_key <- paste(nr, nc, sep = ",")
+        next_distance <- dist + 1
+        if (!is.null(distances[[next_key]]) &&
+              distances[[next_key]] <= next_distance) {
+          next
+        }
+        distances[[next_key]] <- next_distance
+        state[[length(state) + 1]] <- list(
+          position = next_pos,
+          distance = next_distance
+        )
+        if (region_map[nr, nc] == "S") {
+          shelter <- shelter_distances[[next_key]]
+          if (is.null(shelter)) {
+            shelter <- list()
+          }
+          shelter[[length(shelter) + 1]] <- c(r, next_distance)
+          shelter_distances[[next_key]] <- shelter
+        }
       }
+    }
+  }
+  for (shelter_distance in shelter_distances) {
+    if (length(shelter_distance) == 1) {
+      region_instructions <- region_instructions + shelter_distance[[1]][2]
+    } else {
+      print("Can not handle it yet! Aarght")
     }
   }
   paste("Region instructions are", region_instructions)
