@@ -148,7 +148,7 @@ for (region in regions) {
   }
   start_heuristic <- sum(as.integer(region_map[robot_indices]))
   q <- PriorityQueue()
-  q$insert(start_heuristic, list(
+  q$insert(0, list(
     robot_pos = robot_indices,
     traveled = 0
   ))
@@ -187,9 +187,8 @@ for (region in regions) {
         next
       }
 
-      cur_heuristic <- sum(as.integer(region_map[next_pos]))
       q$insert(
-        traveled + 1 + cur_heuristic,
+        traveled + 1,
         list(
           robot_pos = next_pos,
           traveled = traveled + 1
