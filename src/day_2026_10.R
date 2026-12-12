@@ -1,7 +1,7 @@
 # Advent of Code  2026  - Day  10
 
 input <- readLines("inputs/2026-12-10.txt")
-input <- readLines("inputs/10ex.txt")
+# input <- readLines("inputs/10ex.txt")
 
 # Part 1
 instructions <- 1
@@ -75,30 +75,71 @@ instructions
 instructions <- 1
 
 PriorityQueue <- function() {
-  keys <<- values <<- NULL
-  insert <- function(key, value) {
-    temp <- c(keys, key)
-    ord <- order(temp)
-    keys <<- temp[ord]
-    values <<- c(values, list(value))[ord]
+  priorities <- numeric()
+  values <- list()
+  insert <- function(priority, value) {
+    index <- length(priorities) + 1L
+    priorities[index] <<- priority
+    values[[index]] <<- value
+    while (index > 1L) {
+      parent <- index %/% 2L
+      if (priorities[parent] <= priorities[index]) {
+        break
+      }
+      tmp_priority <- priorities[parent]
+      priorities[parent] <<- priorities[index]
+      priorities[index] <<- tmp_priority
+      tmp_value <- values[[parent]]
+      values[[parent]] <<- values[[index]]
+      values[[index]] <<- tmp_value
+      index <- parent
+    }
   }
   pop <- function() {
-    head <- values[[1]]
-    values <<- values[-1]
-    keys <<- keys[-1]
-    return(head)
+    result <- values[[1]]
+    last <- length(priorities)
+    if (last == 1L) {
+      priorities <<- numeric()
+      values <<- list()
+      return(result)
+    }
+
+    priorities[1] <<- priorities[last]
+    values[[1]] <<- values[[last]]
+    priorities <<- priorities[-last]
+    values <<- values[-last]
+    index <- 1L
+    size <- length(priorities)
+    repeat {
+      left <- index * 2L
+      if (left > size) {
+        break
+      }
+      right <- left + 1L
+      child <- if (right <= size && priorities[right] < priorities[left]) {
+        right
+      } else {
+        left
+      }
+      if (priorities[index] <= priorities[child]) {
+        break
+      }
+      tmp_priority <- priorities[index]
+      priorities[index] <<- priorities[child]
+      priorities[child] <<- tmp_priority
+      tmp_value <- values[[index]]
+      values[[index]] <<- values[[child]]
+      values[[child]] <<- tmp_value
+      index <- child
+    }
+    result
   }
-  empty <- function() length(keys) == 0
+  empty <- function() length(priorities) == 0
   list(insert = insert, pop = pop, empty = empty)
 }
 
 state_key <- function(robot_pos) {
-  positions <- apply(
-    robot_pos,
-    1,
-    function(pos) paste(pos, collapse = ",")
-  )
-  paste(positions, collapse = ";")
+  paste(robot_pos, collapse = ",")
 }
 
 for (region in regions) {
@@ -146,54 +187,97 @@ for (region in regions) {
       }
     }
   }
-  start_heuristic <- sum(as.integer(region_map[robot_indices]))
+
+  walkable <- which(region_map != "#", arr.ind = TRUE)
+  cell_ids <- matrix(0L, nrow = num_rows, ncol = num_cols)
+  cell_ids[walkable] <- seq_len(nrow(walkable))
+  num_cells <- nrow(walkable)
+  moves <- matrix(rep(seq_len(num_cells), 4L), ncol = 4L)
+  for (cell in seq_len(num_cells)) {
+    for (direction in seq_along(steps)) {
+      next_row <- walkable[cell, 1] + steps[[direction]][1]
+      next_col <- walkable[cell, 2] + steps[[direction]][2]
+      if (next_row >= 1 && next_col >= 1 &&
+            next_row <= num_rows && next_col <= num_cols &&
+            cell_ids[next_row, next_col] != 0L) {
+        moves[cell, direction] <- cell_ids[next_row, next_col]
+      }
+    }
+  }
+
+  robot_positions <- cell_ids[robot_indices]
+  shelter_positions <- cell_ids[shelter_indices]
+  shelter_distances <- matrix(
+    Inf,
+    nrow = num_cells,
+    ncol = length(shelter_positions)
+  )
+  for (s in seq_along(shelter_positions)) {
+    distance <- rep(Inf, num_cells)
+    queue <- integer(num_cells)
+    start <- shelter_positions[s]
+    distance[start] <- 0
+    queue[1] <- start
+    head <- 1L
+    tail <- 1L
+    while (head <= tail) {
+      current <- queue[head]
+      head <- head + 1L
+      for (next_cell in moves[current, ]) {
+        if (next_cell != current && is.infinite(distance[next_cell])) {
+          distance[next_cell] <- distance[current] + 1
+          tail <- tail + 1L
+          queue[tail] <- next_cell
+        }
+      }
+    }
+    shelter_distances[, s] <- distance
+  }
+  heuristic <- function(positions) {
+    max(shelter_distances[cbind(positions, seq_along(positions))])
+  }
+
   q <- PriorityQueue()
-  q$insert(0, list(
-    robot_pos = robot_indices,
-    traveled = 0
+  start_key <- state_key(robot_positions)
+  q$insert(heuristic(robot_positions), list(
+    robot_pos = robot_positions,
+    traveled = 0L,
+    key = start_key
   ))
-  visited <- new.env(hash = TRUE, parent = emptyenv())
+  best_traveled <- new.env(hash = TRUE, parent = emptyenv())
+  assign(start_key, 0L, envir = best_traveled)
   while (!q$empty()) {
     cur <- q$pop()
     robot_pos <- cur$robot_pos
     traveled <- cur$traveled
-    if (identical(dim(robot_pos), dim(shelter_indices)) &&
-          all(robot_pos == shelter_indices)) {
+    if (traveled != get(cur$key, envir = best_traveled, inherits = FALSE)) {
+      next
+    }
+    if (identical(robot_pos, shelter_positions)) {
       region_instructions <- traveled
       break
     }
 
-    robot_key <- state_key(robot_pos)
-    if (exists(robot_key, envir = visited, inherits = FALSE)) {
-      next
-    }
-    assign(robot_key, TRUE, envir = visited)
-
-    for (step in steps) {
-      next_pos <- t(apply(robot_pos, 1, function(r_pos) {
-        n_pos <- r_pos + step
-        if (region_map[n_pos[1], n_pos[2]] == "#") {
-          r_pos
-        } else {
-          n_pos
-        }
-      }))
-      if (identical(next_pos, robot_pos)) {
+    for (direction in seq_along(steps)) {
+      next_pos <- moves[robot_pos, direction]
+      if (all(next_pos == robot_pos)) {
         next
       }
 
       next_key <- state_key(next_pos)
-      if (exists(next_key, envir = visited, inherits = FALSE)) {
-        next
-      }
-
-      q$insert(
-        traveled + 1,
-        list(
-          robot_pos = next_pos,
-          traveled = traveled + 1
+      next_traveled <- traveled + 1L
+      if (!exists(next_key, envir = best_traveled, inherits = FALSE) ||
+            next_traveled < get(next_key, envir = best_traveled, inherits = FALSE)) {
+        assign(next_key, next_traveled, envir = best_traveled)
+        q$insert(
+          next_traveled + heuristic(next_pos),
+          list(
+            robot_pos = next_pos,
+            traveled = next_traveled,
+            key = next_key
+          )
         )
-      )
+      }
     }
   }
   print(paste("Region instructions are", region_instructions))
