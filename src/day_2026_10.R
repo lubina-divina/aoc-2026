@@ -92,12 +92,21 @@ PriorityQueue <- function() {
   list(insert = insert, pop = pop, empty = empty)
 }
 
+state_key <- function(robot_pos) {
+  positions <- apply(
+    robot_pos,
+    1,
+    function(pos) paste(pos, collapse = ",")
+  )
+  paste(positions, collapse = ";")
+}
+
 for (region in regions) {
   region_instructions <- 0
   region_map <- do.call(rbind, strsplit(region, ""))
   num_rows <- nrow(region_map)
   num_cols <- ncol(region_map)
-  robot_indices <- which(region_map == "@", arr.ind = TRUE)
+  robot_indices <- matrix(integer(), ncol = 2)
   shelter_indices <- which(region_map == "S", arr.ind = TRUE)
   for (s in seq_len(nrow(shelter_indices))) {
     shelter_index <- shelter_indices[s, ]
@@ -105,6 +114,7 @@ for (region in regions) {
     state <- list(list(position = shelter_index, distance = 0))
     distances <- list()
     distances[[start_key]] <- 0
+    region_map[shelter_index[1], shelter_index[2]] <- 0
     while (length(state) > 0) {
       cur_pos <- state[[1]]$position
       dist <- state[[1]]$distance
@@ -118,6 +128,8 @@ for (region in regions) {
         }
         if (region_map[nr, nc] == "#") {
           next
+        } else if (region_map[nr, nc] == "@") {
+          robot_indices <- rbind(robot_indices, c(nr, nc))
         }
         next_key <- paste(nr, nc, sep = ",")
         next_distance <- dist + 1
@@ -137,17 +149,26 @@ for (region in regions) {
   start_heuristic <- sum(as.integer(region_map[robot_indices]))
   q <- PriorityQueue()
   q$insert(start_heuristic, list(
-    robot_pos <- robot_indices,
-    traveled <- 0
+    robot_pos = robot_indices,
+    traveled = 0
   ))
+  visited <- new.env(hash = TRUE, parent = emptyenv())
   while (!q$empty()) {
     cur <- q$pop()
-    robot_pos <- cur[[1]]
-    traveled <- cur[[2]]
-    if (identical(robot_pos, shelter_indices)) {
+    robot_pos <- cur$robot_pos
+    traveled <- cur$traveled
+    if (identical(dim(robot_pos), dim(shelter_indices)) &&
+          all(robot_pos == shelter_indices)) {
       region_instructions <- traveled
       break
     }
+
+    robot_key <- state_key(robot_pos)
+    if (exists(robot_key, envir = visited, inherits = FALSE)) {
+      next
+    }
+    assign(robot_key, TRUE, envir = visited)
+
     for (step in steps) {
       next_pos <- t(apply(robot_pos, 1, function(r_pos) {
         n_pos <- r_pos + step
@@ -160,17 +181,23 @@ for (region in regions) {
       if (identical(next_pos, robot_pos)) {
         next
       }
+
+      next_key <- state_key(next_pos)
+      if (exists(next_key, envir = visited, inherits = FALSE)) {
+        next
+      }
+
       cur_heuristic <- sum(as.integer(region_map[next_pos]))
       q$insert(
         traveled + 1 + cur_heuristic,
         list(
-          robot_pos <- next_pos,
-          traveled <- traveled + 1
+          robot_pos = next_pos,
+          traveled = traveled + 1
         )
       )
     }
   }
-  paste("Region instructions are", region_instructions)
+  print(paste("Region instructions are", region_instructions))
   instructions <- instructions * region_instructions
 }
 instructions
