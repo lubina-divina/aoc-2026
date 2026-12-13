@@ -36,65 +36,82 @@ cur
 
 # Part 2
 print("Part 2:")
-cur <- c(2026)
+cur <- matrix(c(2026, 2026), ncol = 2)
 len_input <- length(input)
 debug_part2 <- FALSE
 pb <- txtProgressBar(min = 0, max = len_input - 1, initial = 0, style = 3)
 
-for (idx in 0:(len_input - 1)) {
-  setTxtProgressBar(pb,  idx)
-  inst <- input[len_input - idx]
-  inst <- substr(inst, 7, nchar(inst))
+clip_intervals <- function(intervals, lower = -Inf, upper = Inf) {
+  if (nrow(intervals) == 0) {
+    return(intervals)
+  }
+  lo <- pmax(intervals[, 1], lower)
+  hi <- pmin(intervals[, 2], upper)
+  keep <- lo <= hi
+  cbind(lo[keep], hi[keep])
+}
+
+merge_intervals <- function(intervals) {
+  if (nrow(intervals) == 0) {
+    return(matrix(numeric(0), ncol = 2))
+  }
+  intervals <- intervals[order(intervals[, 1], intervals[, 2]), , drop = FALSE]
+  group <- cumsum(c(TRUE, intervals[-1, 1] > cummax(intervals[-nrow(intervals), 2]) + 1))
+  cbind(
+    vapply(split(intervals[, 1], group), min, numeric(1)),
+    vapply(split(intervals[, 2], group), max, numeric(1))
+  )
+}
+
+for (idx in seq_len(len_input)) {
+  setTxtProgressBar(pb, idx - 1)
+  inst <- input[len_input - idx + 1]
+  inst_parts <- strsplit(inst, " if acc ", fixed = TRUE)[[1]]
+  operation <- substr(inst_parts[1], 7, nchar(inst_parts[1]))
   if (debug_part2) {
-    print(paste(inst, "SOLS:", paste(cur, collapse = ",")))
+    print(paste(inst, "INTERVALS:", paste(apply(cur, 1, paste, collapse = ".."), collapse = ",")))
   }
 
-  next_cur <- c()
-  for (c in cur) {
-    check <- c()
-    c_inst <- inst
-    if (grepl(" if ", c_inst)) {
-      inst_cond <- strsplit(c_inst, " if acc ")[[1]]
-      c_inst <- inst_cond[1]
-      cond <- inst_cond[2]
-      num <- as.numeric(substr(cond, 3, nchar(cond)))
-      if (grepl("<", cond)) {
-        if (c >= num) {
-          next_cur <- c(next_cur, c)
-          check <- list("<", num)
-        }
+  if (startsWith(operation, "acc + ")) {
+    num <- as.numeric(sub("^acc \\+ ", "", operation))
+    reverse_operation <- "shift"
+  } else if (grepl(" - acc$", operation)) {
+    num <- as.numeric(sub(" - acc$", "", operation))
+    reverse_operation <- "reflect"
+  } else {
+    stop("Unknown instruction pattern: ", inst)
+  }
+
+  skipped <- matrix(numeric(0), ncol = 2)
+  executed_range <- c(-Inf, Inf)
+  if (length(inst_parts) == 2) {
+    condition <- strsplit(inst_parts[2], " ", fixed = TRUE)[[1]]
+    threshold <- as.numeric(condition[2])
+    if (condition[1] == "<") {
+      skipped <- clip_intervals(cur, lower = threshold)
+      if (reverse_operation == "shift") {
+        executed_range[2] <- threshold + num - 1
       } else {
-        if (c <= num) {
-          next_cur <- c(next_cur, c)
-          check <- list(">", num)
-        }
+        executed_range[1] <- num - threshold + 1
       }
-    }
-    if (grepl("acc +", c_inst)) {
-      num <- as.numeric(strsplit(c_inst, " + ", fixed = TRUE)[[1]][2])
-      pot <- c - num
-    } else if (grepl("- acc", c_inst)) {
-      num <- as.numeric(strsplit(c_inst, " - ", fixed = TRUE)[[1]][1])
-      pot <- num - c
     } else {
-      stop("Unknown instruction pattern: ", inst)
-    }
-    if (length(check) > 0) {
-      if (check[[1]] == "<") {
-        if (pot >= check[[2]]) {
-          next
-        }
+      skipped <- clip_intervals(cur, upper = threshold)
+      if (reverse_operation == "shift") {
+        executed_range[1] <- threshold + num + 1
       } else {
-        if (pot <= check[[2]]) {
-          next
-        }
+        executed_range[2] <- num - threshold - 1
       }
-    }
-    if (! pot %in% next_cur) {
-      next_cur <- c(next_cur, pot)
     }
   }
-  cur <- next_cur
+
+  next_intervals <- list(skipped)
+  source <- clip_intervals(cur, executed_range[1], executed_range[2])
+  if (reverse_operation == "shift") {
+    next_intervals[[length(next_intervals) + 1]] <- source - num
+  } else {
+    next_intervals[[length(next_intervals) + 1]] <- cbind(num - source[, 2], num - source[, 1])
+  }
+  cur <- merge_intervals(do.call(rbind, next_intervals))
 }
 close(pb)
-print(paste("Number of solutions:", length(cur)))
+print(paste("Number of solutions:", sum(cur[, 2] - cur[, 1] + 1)))

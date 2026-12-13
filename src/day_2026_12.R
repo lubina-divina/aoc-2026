@@ -7,8 +7,88 @@ if (do_example) {
 }
 
 # Part 1
-steps <- 0
+p1_steps <- 0
 room_len <- nchar(input[[3]])
+
+positions <- c("T", "B", "L", "R")
+
+get_position <- function(pos) {
+  if (pos == "T") {
+    c(1, (room_len %/% 2 + 1))
+  } else if (pos == "B") {
+    c(room_len, (room_len %/% 2 + 1))
+  } else if (pos == "L") {
+    c((room_len %/% 2 + 1), 1)
+  } else if (pos == "R") {
+    c((room_len %/% 2 + 1), room_len)
+  } else {
+    stop("Unknown position character:", pos)
+  }
+}
+
+check_rooms_always_middle <- function(m) {
+  if (m[1, (room_len / 2 + 1)] != ".") {
+    stop("Room has top door not in the middle.")
+  }
+  if (m[(room_len / 2 + 1), 1] != ".") {
+    stop("Room has left door not in the middle.")
+  }
+  if (m[room_len, (room_len / 2 + 1)] != ".") {
+    stop("Room has bottom door not in the middle.")
+  }
+  if (m[(room_len / 2 + 1), room_len] != ".") {
+    stop("Room has right door not in the middle.")
+  }
+}
+
+directions <- list(c(-1, 0), c(1, 0), c(0, -1), c(0, 1))
+
+get_steps <- function(m, start, end) {
+  start_pos <- get_position(start)
+  end_pos <- get_position(end)
+
+  state <- list(start_pos)
+  steps <- 0
+  visited <- paste(start_pos, collapse = ",")
+  while (length(state) > 0) {
+    new_state <- list()
+    steps <- steps + 1
+    for (pos in state) {
+      for (dir in directions) {
+        new_pos <- pos + dir
+        if (new_pos[1] < 1 || new_pos[1] > room_len || new_pos[2] < 1 || new_pos[2] > room_len) {
+          next
+        }
+        if (m[new_pos[1], new_pos[2]] == "#") {
+          next
+        }
+        new_pos_key <- paste(new_pos, collapse = ",")
+        if (new_pos_key %in% visited) {
+          next
+        }
+        if (all(new_pos == end_pos)) {
+          return(steps)
+        }
+        visited <- c(visited, new_pos_key)
+        new_state[[length(new_state) + 1]] <- new_pos
+      }
+    }
+    state <- new_state
+  }
+  return(0)
+}
+
+get_connections_and_steps <- function(m, start) {
+  pot_ends <- positions[positions != start]
+  connections <- list()
+  for (pot_end in pot_ends) {
+    steps <- get_steps(m, start, pot_end)
+    if (steps > 0) {
+      connections[[pot_end]] <- steps
+    }
+  }
+  connections
+}
 
 # build rooms
 rooms <- list()
@@ -18,9 +98,18 @@ for (i in 0:(length(room_sections) / 3 - 1)) {
   room_name <- strsplit(room_sections[[3 * i + 1]], "\"", fixed = TRUE)[[1]][2]
   recursive_map <- do.call(rbind, strsplit(room_sections[[3 * i + 2]], ""))
   mundane_map <- do.call(rbind, strsplit(room_sections[[3 * i + 3]], ""))
+  check_rooms_always_middle(mundane_map)
+  top_connections <- get_connections_and_steps(mundane_map, "T")
+  bottom_connections <- get_connections_and_steps(mundane_map, "B")
+  left_connections <- get_connections_and_steps(mundane_map, "L")
+  right_connections <- get_connections_and_steps(mundane_map, "R")
   rooms[[room_name]] <- list(
     recursive_map = recursive_map,
-    mundane_map = mundane_map
+    mundane_map = mundane_map,
+    t = top_connections,
+    b = bottom_connections,
+    l = left_connections,
+    r = right_connections
   )
 }
 # build recursion map
@@ -39,12 +128,12 @@ for (i in 1:max_recursions) {
   map <- new_map
 }
 
-print(paste("Steps of part 1:", steps))
+print(paste("Steps of part 1:", p1_steps))
 if (do_example) {
-  if (steps == 19472200) {
+  if (p1_steps == 19472200) {
     print("Solution of part 1 of example is correct.")
   } else {
-    print(paste("You should get", 19472200, "but your part 1 resulted in", steps))
+    print(paste("You should get", 19472200, "but your part 1 resulted in", p1_steps))
   }
 }
 
