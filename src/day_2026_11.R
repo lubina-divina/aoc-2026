@@ -39,8 +39,10 @@ print("Part 2:")
 cur <- c(2026)
 len_input <- length(input)
 debug_part2 <- FALSE
+pb <- txtProgressBar(min = 0, max = len_input - 1, initial = 0, style = 3)
 
 for (idx in 0:(len_input - 1)) {
+  setTxtProgressBar(pb,  idx)
   inst <- input[len_input - idx]
   inst <- substr(inst, 7, nchar(inst))
   if (debug_part2) {
@@ -94,4 +96,5 @@ for (idx in 0:(len_input - 1)) {
   }
   cur <- next_cur
 }
+close(pb)
 print(paste("Number of solutions:", length(cur)))
