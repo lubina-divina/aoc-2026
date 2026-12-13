@@ -114,19 +114,19 @@ for (i in 0:(length(room_sections) / 3 - 1)) {
 }
 # build recursion map
 map <- rooms[["T"]]$recursive_map
-max_recursions <- 0
-#for (i in 1:max_recursions) {
-#  new_map <- matrix(NA, nrow = room_len ** (i + 1), ncol = room_len ** (i + 1))
-#  for (j in seq_len(nrow(map))) {
-#    for (k in seq_len(ncol(map))) {
-#      r <- ((j - 1) * room_len + 1):(j * room_len)
-#      c <- ((k - 1) * room_len + 1):(k * room_len)
-#      rn <- map[j, k]
-#      new_map[r, c] <- rooms[[rn]]$recursive_map
-#    }
-#  }
-#  map <- new_map
-#}
+max_recursions <- 3
+for (i in 1:max_recursions) {
+  new_map <- matrix(NA, nrow = room_len ** (i + 1), ncol = room_len ** (i + 1))
+  for (j in seq_len(nrow(map))) {
+    for (k in seq_len(ncol(map))) {
+      r <- ((j - 1) * room_len + 1):(j * room_len)
+      c <- ((k - 1) * room_len + 1):(k * room_len)
+      rn <- map[j, k]
+      new_map[r, c] <- rooms[[rn]]$recursive_map
+    }
+  }
+  map <- new_map
+}
 
 # find shortest way through entire map
 state <- list()
@@ -141,12 +141,17 @@ for (i in seq_len(nrow(map))) {
   visited[paste(1, i, "L", sep = ",")] <- 0
 }
 while (length(state) > 0) {
-  cur <- state[1][[1]]
-  state <- state[-1]
+  next_idx <- which.min(vapply(state, function(item) as.numeric(item$steps), numeric(1)))
+  cur <- state[[next_idx]]
+  state <- state[-next_idx]
   cur_row <- cur$row
   cur_col <- cur$col
   cur_side <- cur$side
   cur_steps <- cur$steps
+  cur_key <- paste(cur_row, cur_col, cur_side, sep = ",")
+  if (cur_key %in% names(visited) && cur_steps > visited[[cur_key]]) {
+    next
+  }
   cur_room <- map[cur_row, cur_col]
   next_steps <- rooms[cur_room][[1]][tolower(cur_side)][[1]]
   for (next_step in names(next_steps)) {
@@ -189,7 +194,7 @@ while (length(state) > 0) {
     new_key <- paste(new_row, new_col, new_side, sep = ",")
     new_key_alt <- paste(cur_row, cur_col, next_step, sep = ",")
 
-    if (new_key %in% visited && visited[new_key] < tot_steps) {
+    if (new_key %in% names(visited) && visited[[new_key]] < tot_steps + 1) {
       next
     }
     visited[new_key] <- tot_steps + 1
