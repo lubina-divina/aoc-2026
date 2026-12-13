@@ -7,7 +7,7 @@ if (do_example) {
 }
 
 # Part 1
-p1_steps <- 0
+p1_steps <- Inf
 room_len <- nchar(input[[3]])
 
 positions <- c("T", "B", "L", "R")
@@ -114,18 +114,93 @@ for (i in 0:(length(room_sections) / 3 - 1)) {
 }
 # build recursion map
 map <- rooms[["T"]]$recursive_map
-max_recursions <- 8
-for (i in 1:max_recursions) {
-  new_map <- matrix(NA, nrow = room_len ** (i + 1), ncol = room_len ** (i + 1))
-  for (j in seq_len(nrow(map))) {
-    for (k in seq_len(ncol(map))) {
-      r <- ((j - 1) * room_len + 1):(j * room_len)
-      c <- ((k - 1) * room_len + 1):(k * room_len)
-      rn <- map[j, k]
-      new_map[r, c] <- rooms[[rn]]$recursive_map
+max_recursions <- 0
+#for (i in 1:max_recursions) {
+#  new_map <- matrix(NA, nrow = room_len ** (i + 1), ncol = room_len ** (i + 1))
+#  for (j in seq_len(nrow(map))) {
+#    for (k in seq_len(ncol(map))) {
+#      r <- ((j - 1) * room_len + 1):(j * room_len)
+#      c <- ((k - 1) * room_len + 1):(k * room_len)
+#      rn <- map[j, k]
+#      new_map[r, c] <- rooms[[rn]]$recursive_map
+#    }
+#  }
+#  map <- new_map
+#}
+
+# find shortest way through entire map
+state <- list()
+visited <- list()
+for (i in seq_len(nrow(map))) {
+  state[[length(state) + 1]] <- list(
+    row = i,
+    col = 1,
+    side = "L",
+    steps = 0
+  )
+  visited[paste(1, i, "L", sep = ",")] <- 0
+}
+while (length(state) > 0) {
+  cur <- state[1][[1]]
+  state <- state[-1]
+  cur_row <- cur$row
+  cur_col <- cur$col
+  cur_side <- cur$side
+  cur_steps <- cur$steps
+  cur_room <- map[cur_row, cur_col]
+  next_steps <- rooms[cur_room][[1]][tolower(cur_side)][[1]]
+  for (next_step in names(next_steps)) {
+    extra_steps <- next_steps[[next_step]]
+    tot_steps <- cur_steps + extra_steps
+
+    if (next_step == "T") {
+      new_row <- cur_row - 1
+      new_col <- cur_col
+      new_side <- "B"
+      if (new_row < 1) {
+        next
+      }
+    } else if (next_step == "B") {
+      new_row <- cur_row + 1
+      new_col <- cur_col
+      new_side <- "T"
+      if (new_row > nrow(map)) {
+        next
+      }
+    } else if (next_step == "L") {
+      new_row <- cur_row
+      new_col <- cur_col - 1
+      new_side <- "R"
+      if (new_col < 1) {
+        next
+      }
+    } else if (next_step == "R") {
+      new_row <- cur_row
+      new_col <- cur_col + 1
+      new_side <- "L"
+      if (new_col > ncol(map)) {
+        p1_steps <- min(p1_steps, tot_steps)
+        next
+      }
+    } else {
+      stop("Unknown next step", next_step)
     }
+
+    new_key <- paste(new_row, new_col, new_side, sep = ",")
+    new_key_alt <- paste(cur_row, cur_col, next_step, sep = ",")
+
+    if (new_key %in% visited && visited[new_key] < tot_steps) {
+      next
+    }
+    visited[new_key] <- tot_steps + 1
+    visited[new_key_alt] <- tot_steps
+    state[[length(state) + 1]] <- list(
+      row = new_row,
+      col = new_col,
+      side = new_side,
+      steps = tot_steps + 1
+    )
   }
-  map <- new_map
 }
 
 print(paste("Steps of part 1:", p1_steps))
