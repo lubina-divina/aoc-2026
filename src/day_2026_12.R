@@ -1,5 +1,5 @@
 # Advent of Code  2026  - Day  12
-do_example <- TRUE
+do_example <- FALSE
 if (do_example) {
   input <- readLines("inputs/12ex.txt")
 } else {
@@ -7,6 +7,8 @@ if (do_example) {
 }
 
 # Part 1
+library(memoise)
+
 p1_steps <- Inf
 room_len <- nchar(input[[3]])
 
@@ -212,6 +214,8 @@ calculate_distance_from_distance_matrix <- function(dist_mat, start_pos, end_pos
   return(Inf)
 }
 
+memo_cdfdm <- memoise(calculate_distance_from_distance_matrix)
+
 get_distances <- function(cur_map, cur_recursions) {
   distance_matrix <- matrix(data = vector("list", room_len * room_len), nrow = room_len, ncol = room_len)
   for (i in 1:room_len) {
@@ -229,7 +233,7 @@ get_distances <- function(cur_map, cur_recursions) {
   for (start_idx in 1:4) {
     for (end_idx in 1:4) {
       if (end_idx > start_idx) {
-        distances[start_idx, end_idx] <- calculate_distance_from_distance_matrix(distance_matrix, positions[[start_idx]], positions[[end_idx]])
+        distances[start_idx, end_idx] <- memo_cdfdm(distance_matrix, positions[[start_idx]], positions[[end_idx]])
       } else if (start_idx > end_idx) {
         distances[start_idx, end_idx] <- distances[end_idx, start_idx]
       }
@@ -237,6 +241,8 @@ get_distances <- function(cur_map, cur_recursions) {
   }
   distances
 }
+
+get_distances <- memoise(get_distances)
 
 # get first recursion map
 map <- rooms[["T"]]$recursive_map
@@ -252,6 +258,3 @@ if (do_example) {
     print(paste("You should get", 19472200, "but your part 1 resulted in", p1_steps))
   }
 }
-
-# Part 2
-
