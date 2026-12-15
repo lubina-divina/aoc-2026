@@ -78,16 +78,24 @@ get_steps <- function(m, start, end) {
   return(0)
 }
 
-get_connections_and_steps <- function(m, start) {
-  pot_ends <- positions[positions != start]
-  connections <- list()
-  for (pot_end in pot_ends) {
-    steps <- get_steps(m, start, pot_end)
-    if (steps > 0) {
-      connections[[pot_end]] <- steps
+build_distance_matrix <- function(m) {
+  d <- matrix(Inf, nrow = length(positions), ncol = length(positions))
+  for (r in 1:4) {
+    for (c in 1:4) {
+      if (r == c) {
+        d[r, c] <- 0
+      } else {
+        pos_r <- positions[[r]]
+        pos_c <- positions[[c]]
+        steps <- get_steps(m, pos_r, pos_c)
+        if (steps == 0) {
+          next
+        }
+        d[r, c] <- steps
+      }
     }
   }
-  connections
+  d
 }
 
 # build rooms
@@ -99,114 +107,142 @@ for (i in 0:(length(room_sections) / 3 - 1)) {
   recursive_map <- do.call(rbind, strsplit(room_sections[[3 * i + 2]], ""))
   mundane_map <- do.call(rbind, strsplit(room_sections[[3 * i + 3]], ""))
   check_rooms_always_middle(mundane_map)
-  top_connections <- get_connections_and_steps(mundane_map, "T")
-  bottom_connections <- get_connections_and_steps(mundane_map, "B")
-  left_connections <- get_connections_and_steps(mundane_map, "L")
-  right_connections <- get_connections_and_steps(mundane_map, "R")
+  distance_matrix <- build_distance_matrix(mundane_map)
   rooms[[room_name]] <- list(
     recursive_map = recursive_map,
     mundane_map = mundane_map,
-    t = top_connections,
-    b = bottom_connections,
-    l = left_connections,
-    r = right_connections
+    distance_matrix = distance_matrix
   )
 }
-# build recursion map
-map <- rooms[["T"]]$recursive_map
-max_recursions <- 3
-for (i in 1:max_recursions) {
-  new_map <- matrix(NA, nrow = room_len ** (i + 1), ncol = room_len ** (i + 1))
-  for (j in seq_len(nrow(map))) {
-    for (k in seq_len(ncol(map))) {
-      r <- ((j - 1) * room_len + 1):(j * room_len)
-      c <- ((k - 1) * room_len + 1):(k * room_len)
-      rn <- map[j, k]
-      new_map[r, c] <- rooms[[rn]]$recursive_map
-    }
-  }
-  map <- new_map
-}
 
-# find shortest way through entire map
-state <- list()
-visited <- list()
-for (i in seq_len(nrow(map))) {
-  state[[length(state) + 1]] <- list(
-    row = i,
-    col = 1,
-    side = "L",
+calculate_distance_from_distance_matrix <- function(dist_mat, start_pos, end_pos) {
+  start <- get_position(start_pos)
+  state <- list()
+  visited <- list()
+  state[[1]] <- list(
+    row = start[1],
+    col = start[2],
+    side = start_pos,
     steps = 0
   )
-  visited[paste(1, i, "L", sep = ",")] <- 0
-}
-while (length(state) > 0) {
-  next_idx <- which.min(vapply(state, function(item) as.numeric(item$steps), numeric(1)))
-  cur <- state[[next_idx]]
-  state <- state[-next_idx]
-  cur_row <- cur$row
-  cur_col <- cur$col
-  cur_side <- cur$side
-  cur_steps <- cur$steps
-  cur_key <- paste(cur_row, cur_col, cur_side, sep = ",")
-  if (cur_key %in% names(visited) && cur_steps > visited[[cur_key]]) {
-    next
-  }
-  cur_room <- map[cur_row, cur_col]
-  next_steps <- rooms[cur_room][[1]][tolower(cur_side)][[1]]
-  for (next_step in names(next_steps)) {
-    extra_steps <- next_steps[[next_step]]
-    tot_steps <- cur_steps + extra_steps
-
-    if (next_step == "T") {
-      new_row <- cur_row - 1
-      new_col <- cur_col
-      new_side <- "B"
-      if (new_row < 1) {
-        next
-      }
-    } else if (next_step == "B") {
-      new_row <- cur_row + 1
-      new_col <- cur_col
-      new_side <- "T"
-      if (new_row > nrow(map)) {
-        next
-      }
-    } else if (next_step == "L") {
-      new_row <- cur_row
-      new_col <- cur_col - 1
-      new_side <- "R"
-      if (new_col < 1) {
-        next
-      }
-    } else if (next_step == "R") {
-      new_row <- cur_row
-      new_col <- cur_col + 1
-      new_side <- "L"
-      if (new_col > ncol(map)) {
-        p1_steps <- min(p1_steps, tot_steps)
-        next
-      }
-    } else {
-      stop("Unknown next step", next_step)
-    }
-
-    new_key <- paste(new_row, new_col, new_side, sep = ",")
-    new_key_alt <- paste(cur_row, cur_col, next_step, sep = ",")
-
-    if (new_key %in% names(visited) && visited[[new_key]] < tot_steps + 1) {
+  visited[paste(start[1], start[2], start_pos, sep = ",")] <- 0
+  while (length(state) > 0) {
+    next_idx <- which.min(vapply(state, function(item) as.numeric(item$steps), numeric(1)))
+    cur <- state[[next_idx]]
+    state <- state[-next_idx]
+    cur_row <- cur$row
+    cur_col <- cur$col
+    cur_side <- cur$side
+    cur_p <- which(positions == cur_side)[[1]]
+    cur_steps <- cur$steps
+    cur_key <- paste(cur_row, cur_col, cur_side, sep = ",")
+    if (cur_key %in% names(visited) && cur_steps > visited[[cur_key]]) {
       next
     }
-    visited[new_key] <- tot_steps + 1
-    visited[new_key_alt] <- tot_steps
-    state[[length(state) + 1]] <- list(
-      row = new_row,
-      col = new_col,
-      side = new_side,
-      steps = tot_steps + 1
-    )
+
+    for (next_p in 1:4) {
+      next_step <- positions[[next_p]]
+      if (next_step == cur_side) {
+        next
+      }
+      extra_steps <- dist_mat[[cur_row, cur_col]][cur_p, next_p]
+      if (!is.finite(extra_steps)) {
+        next
+      }
+      tot_steps <- cur_steps + extra_steps
+
+      if (cur_row == 1 && next_step == "T" && end_pos == next_step) {
+        return(tot_steps)
+      } else if (cur_row == nrow(dist_mat) && next_step == "B" && end_pos == next_step) {
+        return(tot_steps)
+      } else if (cur_col == 1 && next_step == "L" && end_pos == next_step) {
+        return(tot_steps)
+      } else if (cur_col == ncol(dist_mat) && next_step == "R" && end_pos == next_step) {
+        return(tot_steps)
+      }
+
+      if (next_step == "T") {
+        new_row <- cur_row - 1
+        new_col <- cur_col
+        new_side <- "B"
+        if (new_row < 1) {
+          next
+        }
+      } else if (next_step == "B") {
+        new_row <- cur_row + 1
+        new_col <- cur_col
+        new_side <- "T"
+        if (new_row > nrow(dist_mat)) {
+          next
+        }
+      } else if (next_step == "L") {
+        new_row <- cur_row
+        new_col <- cur_col - 1
+        new_side <- "R"
+        if (new_col < 1) {
+          next
+        }
+      } else if (next_step == "R") {
+        new_row <- cur_row
+        new_col <- cur_col + 1
+        new_side <- "L"
+        if (new_col > ncol(dist_mat)) {
+          next
+        }
+      } else {
+        stop("Unknown next step", next_step)
+      }
+
+      new_key <- paste(new_row, new_col, new_side, sep = ",")
+      new_key_alt <- paste(cur_row, cur_col, next_step, sep = ",")
+
+      if (new_key %in% names(visited) && visited[[new_key]] < tot_steps + 1) {
+        next
+      }
+      visited[new_key] <- tot_steps + 1
+      visited[new_key_alt] <- tot_steps
+      state[[length(state) + 1]] <- list(
+        row = new_row,
+        col = new_col,
+        side = new_side,
+        steps = tot_steps + 1
+      )
+    }
   }
+  return(Inf)
 }
+
+get_distances <- function(cur_map, cur_recursions) {
+  distance_matrix <- matrix(data = vector("list", room_len * room_len), nrow = room_len, ncol = room_len)
+  for (i in 1:room_len) {
+    for (j in 1:room_len) {
+      if (cur_recursions == 0) {
+        distance_ij <- rooms[[cur_map[i, j]]]$distance_matrix
+      } else {
+        next_map <- rooms[[cur_map[i, j]]]$recursive_map
+        distance_ij <- get_distances(next_map, cur_recursions - 1)
+      }
+      distance_matrix[[i, j]] <- distance_ij
+    }
+  }
+  distances <- matrix(Inf, nrow = 4, ncol = 4)
+  for (start_idx in 1:4) {
+    for (end_idx in 1:4) {
+      if (end_idx > start_idx) {
+        distances[start_idx, end_idx] <- calculate_distance_from_distance_matrix(distance_matrix, positions[[start_idx]], positions[[end_idx]])
+      } else if (start_idx > end_idx) {
+        distances[start_idx, end_idx] <- distances[end_idx, start_idx]
+      }
+    }
+  }
+  distances
+}
+
+# get first recursion map
+map <- rooms[["T"]]$recursive_map
+max_recursions <- 8
+distances <- get_distances(map, max_recursions)
+p1_steps <- distances[3, 4]  # distance left to right
 
 print(paste("Steps of part 1:", p1_steps))
 if (do_example) {
